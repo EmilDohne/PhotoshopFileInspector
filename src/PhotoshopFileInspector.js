@@ -311,6 +311,7 @@ function readLayerMaskInfo(sectionOffset)
 		// Layer info length marker is 8 bytes for PSB and otherwise 4 bytes
 		readPsdPsb(4, 8);
 		const LayerInfoSectionLength = getNumberValue()
+		addRow("Layer Info Length", numberWithCommas(LayerInfoSectionLength) + " bytes")
 
 		// Parse the Layer Section
 		parseLayerMaskInfo(LayerAndMaskInfoOffset, LayerAndMaskInfoLength, LayerInfoSectionLength)
@@ -374,6 +375,8 @@ function parseLayerMaskInfo(sectionOffset, sectionLength, layerLength)
 				read(4);
 				const GlobalLayerMaskInfoLength = getNumberValue();
 				const GlobalLayerMaskInfoOffset = readOffset();
+				addRow("Global Layer Mask Offset", GlobalLayerMaskInfoOffset - 4)
+				addRow("Global Layer Mask Length", GlobalLayerMaskInfoLength)
 				read(GlobalLayerMaskInfoLength)
 				if (GlobalLayerMaskInfoLength != 0)
 				{
@@ -455,7 +458,7 @@ function readLayerRecord(layerIndex){
 	// Rectangle containing the contents of the layer. Specified as top, left, bottom, right coordinates
 	for (let i = 0; i < 4; i++) {
 		read(4);
-		let coordinate = getNumberValue();
+		let coordinate = getSignedNumberValue();
 		coordinates.push(coordinate);
 	}
 	// Number of channels in the layer
@@ -752,6 +755,8 @@ function readChannelImageData(channelImageLengths, channelImageSize)
 		// Display the channel image data Section
 		for (const channel of channelImageLengths)
 		{
+			const displayOffset = readOffset();
+			addRow("Offset", displayOffset)
 			read(2);
 			addRow("Compression Method", getNumberValue());
 			addRow("Length of Channel", channel, "Includes Compression Method Marker (+2)")
@@ -812,7 +817,7 @@ function readAdditionalLayerInformation(maxLen, memOffset)
 				setOffset(additionaLayerSectionOffset);
 				addRow("Signature", additionaLayerInfoSignature);
 				addRow("Key", additionaLayerInfoKey);
-				memdumpMaxAmountDetail(additionalLayerLength, 64, "Data", additionaLayerSectionOffset)
+				memdumpMaxAmountDetail(additionalLayerLength, 8192, "Data", additionaLayerSectionOffset)
 			});
 
 			toRead -= additionalLayerLength;
@@ -835,7 +840,9 @@ function readImageData(sectionOffset, ChannelCount, Height, Width, Depth)
 
 	addRow("Image Data Section", 0, "If saving the file with 'Maximize Compatibility' on, this is the merged image data")
 	addDetails(() => {
-		
+	
+	addRow("Offset", readOffset())
+	
 	read(2);
 	const CompressionMethod = getNumberValue()
 	addRow("Compression Method", CompressionMethod,"0 = Raw image data ; 1 = RLE compressed the image data starts with the byte counts for all the scan lines (rows * channels), with each count stored as a two-byte value. The RLE compressed data follows, with each scan line compressed separately. The RLE compression is the same compression algorithm used by the Macintosh ROM routine PackBits , and the TIFF standard.; 2 = ZIP without prediction ; 3 = ZIP with prediction.")
@@ -893,7 +900,7 @@ function readImageData(sectionOffset, ChannelCount, Height, Width, Depth)
 			read(channelSize[i]);
 			addDetails(() => {
 				setOffset(sectionPtrs[i]);
-				memdumpMaxAmount(channelSize[i], 512)
+				memdumpMaxAmount(channelSize[i], 8192)
 			});
 			// Store the next pointer
 			sectionPtrs.push(sectionPtrs[i] + channelSize[i]);
